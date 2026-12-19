@@ -1,5 +1,7 @@
 # color
 
+[简体中文](./README.zh-CN.md)
+
 > JavaScript library for immutable color conversion and manipulation with support for CSS color strings.
 
 ```js

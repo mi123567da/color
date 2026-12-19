@@ -432,6 +432,8 @@ for (const model of Object.keys(convert)) {
 	};
 }
 
+const defaultRgb = Color.prototype.rgb;
+
 function roundTo(number, places) {
 	return Number(number.toFixed(places));
 }
@@ -464,7 +466,10 @@ function getset(model, channel, modifier) {
 			return result;
 		}
 
-		result = this[model]().color[channel];
+		// Avoid cloning an RGB color for every channel read in mix().
+		const toModel = this[model];
+		const canReadDirectly = model === 'rgb' && toModel === defaultRgb && this.model === model;
+		result = canReadDirectly ? this.color[channel] : toModel.call(this).color[channel];
 		if (modifier) {
 			result = modifier(result);
 		}

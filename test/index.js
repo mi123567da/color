@@ -470,6 +470,20 @@ it('Channel getters/setters', () => {
 	}).hue(-260).hue(), 100);
 });
 
+it('RGB channel getters clamp values and respect overridden conversions', () => {
+	const color = Color.rgb(10, 20, 30);
+	color.color[0] = 300;
+	equal(color.red(), 255);
+
+	const {rgb} = Color.prototype;
+	try {
+		Color.prototype.rgb = () => Color.rgb(1, 2, 3);
+		deepEqual([color.red(), color.green(), color.blue()], [1, 2, 3]);
+	} finally {
+		Color.prototype.rgb = rgb;
+	}
+});
+
 it('Setting the same value', () => {
 	const colorString = '#BADA55';
 	const color = Color(colorString);
@@ -740,6 +754,40 @@ it('Mix: weight', () => {
 
 it('Mix: alpha', () => {
 	equal(Color('rgba(255, 0, 0, 0.5)').mix(Color('#00f')).rgb().string(0), 'rgba(64, 0, 191, 0.75)');
+});
+
+it('Mix: fractional channels and alpha across color models', () => {
+	const base = Color.hsv(210, 100, 100, 0.25);
+	const mixin = Color.cmyk(50, 0, 100, 0, 0.75);
+
+	deepEqual(base.mix(mixin, 0.25).array(), [63.75, 191.25, 127.5, 0.375]);
+	deepEqual(base.array(), [210, 100, 100, 0.25]);
+	deepEqual(mixin.array(), [50, 0, 100, 0, 0.75]);
+});
+
+it('Mix: transparent endpoints and nearby weights', () => {
+	const transparent = Color.rgb(10, 20, 30, 0);
+	const opaque = Color.rgb(80, 90, 100);
+
+	deepEqual(transparent.mix(opaque, 0).array(), transparent.array());
+	deepEqual(opaque.mix(transparent, 1).array(), transparent.array());
+	deepEqual(transparent.mix(opaque, Number.EPSILON).array(), [80, 90, 100, Number.EPSILON]);
+	deepEqual(opaque.mix(transparent, 1 - Number.EPSILON).array(), [80, 90, 100, Number.EPSILON]);
+});
+
+it('Mix: use the channel methods of color-like objects', () => {
+	const mixin = {
+		rgb: () => ({
+			model: 'rgb',
+			color: [0, 0, 0],
+			red: () => 90,
+			green: () => 40,
+			blue: () => 10,
+			alpha: () => 0.75,
+		}),
+	};
+
+	deepEqual(Color.rgb(10, 20, 30, 0.25).mix(mixin).array(), [70, 35, 15, 0.5]);
 });
 
 it('Mix: 0%', () => {
